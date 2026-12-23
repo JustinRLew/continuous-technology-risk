@@ -1,0 +1,64 @@
+name: Control monitoring
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portfolio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ['3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest -v
+  demo:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Exercise the synthetic workflow and record the walkthrough
+        run: |
+          python -m pip install playwright==1.55.0 imageio-ffmpeg==0.6.0
+          python -m venv /tmp/policy
+          /tmp/policy/bin/pip install checkov==3.4.15
+          PATH="/tmp/policy/bin:$PATH" python monitor.py
+          export CHROME="$(which google-chrome)"
+          export FFMPEG=$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')
+          python demo.py
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+  publish:
+    needs: demo
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: site
+        uses: actions/deploy-pages@v5
