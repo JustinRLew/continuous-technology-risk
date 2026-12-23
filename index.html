@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control watch | Technology risk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#152f42;font:16px/1.45 Arial,sans-serif}
+header{background:#102e42;color:white}main,nav{max-width:1280px;margin:auto;padding:24px 32px}
+nav,.line,.head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav{font-size:19px}nav span,label,small{font:bold 12px/1.4 Arial;letter-spacing:1.3px;text-transform:uppercase;color:#526b7b}
+nav span{color:#88e1cf}h1,h2,p{margin:0}h1{font-size:34px;letter-spacing:-1px}h2{font-size:22px}
+p{color:#496375}a{color:#03685e;font-weight:bold}button,select{font:inherit;cursor:pointer;color:inherit;background:white;border:1px solid #c6d3da;padding:9px 13px;border-radius:7px}
+#export{background:#10685e;color:white;border:none;padding:12px 18px}
+#stats,.grid{display:grid;gap:16px;margin:20px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+article,section,aside{background:white;border-radius:13px;border:1px solid #d7e1e7;padding:20px}
+article:first-child{background:#173b52;color:white}article:first-child small,article:first-child p{color:#c2e3ed}
+article strong{display:block;font-size:36px}article p{font-size:14px}
+.grid{grid-template-columns:1.45fr 1fr}section,aside{min-width:0}section{padding:0;overflow:hidden;align-self:start}
+.head{padding:17px}.row{display:grid;width:100%;text-align:left;grid-template-columns:1.15fr 1fr 1fr .85fr;align-items:center;border:0;border-radius:0;border-top:1px solid #e0e8ee;padding:13px 18px;gap:6px;font-size:15px}
+.row:hover,.row[aria-pressed=true]{background:#e5f5f2;box-shadow:inset 4px 0 #08796d}small.row{background:#f5f8fa;font-size:11px}
+em{display:inline-block;width:max-content;border-radius:5px;padding:4px 9px;font:bold 13px Arial;color:#a43520;background:#ffe8de}
+.Accepted,.Passing{background:#e7edfc;color:#384e91}.Missing{background:#fff1c7;color:#805712}.Resolved{background:#dbf4eb;color:#126451}
+aside h2{font-size:27px}aside p{margin:4px 0 14px}.block{background:#f3f6f9;padding:13px;margin:12px 0;border-radius:8px;overflow-wrap:anywhere}
+.block p{margin:4px 0}.action{border-left:4px solid #0d776d;padding-left:12px}footer{display:flex;gap:20px;flex-wrap:wrap}
+@media(max-width:950px){.grid{grid-template-columns:minmax(0,1fr)}#stats{grid-template-columns:1fr 1fr}main,nav{padding:14px}.row{font-size:13px;padding:12px 8px;grid-template-columns:1.2fr 1fr 1fr} .row span:nth-child(3),.row b:nth-child(3){display:none}article{padding:12px}article p{font-size:12px}#stats{gap:8px}h1{font-size:27px}}
+</style>
+<header><nav><b>Control watch &nbsp; / &nbsp; Technology risk</b><span>Synthetic portfolio &nbsp; • &nbsp; Weekly review</span></nav></header>
+<main>
+<div class="line"><div><h1>What changed this week?</h1><p id="dates"></p></div><button id="export">Export review ↓</button></div>
+<div id="stats"></div>
+<div class="grid">
+<section><div class="head"><h2>Control register</h2><select aria-label="Show controls" id="filter"><option>All controls</option><option>Needs action</option><option>Accepted</option><option>Resolved</option><option>Versioning</option></select></div>
+<small class="row"><b>Asset</b><b>Control</b><b>Owner</b><b>Review</b></small><div id="list"></div></section>
+<aside id="detail" aria-live="polite"></aside>
+</div>
+<footer><a href="report.json">Full report</a><a href="sample.json">Snapshot data</a><a href="archive.tf">Terraform fixture</a></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const priority=['Expired','New','Open','Detected','Missing','Accepted','Resolved','Passing']
+let visible=[]
+function node(parent,tag,text,cls=''){
+  const item=document.createElement(tag)
+  item.textContent=text
+  item.className=cls
+  parent.append(item)
+  return item
+}
+function show(r,button){
+  for(const row of document.querySelectorAll('button.row'))row.setAttribute('aria-pressed',row===button)
+  const d=el('detail')
+  d.replaceChildren()
+  node(d,'small','Evidence review / '+r.control)
+  const title=node(d,'div','','line')
+  node(title,'h2',r.asset)
+  node(title,'em',r.state,r.state)
+  node(d,'p','Owner · '+r.owner)
+  for(const [label,value] of [['Prior observation',r.prior+' · '+r.previous],['Current observation',r.current+' · '+r.evidence]]){
+    const box=node(d,'div','','block')
+    node(box,'small',label)
+    node(box,'p',value)
+  }
+  const a=r.approval
+  node(d,'small',a?'Exception '+a.id+' / through '+a.end:'Exception review')
+  node(d,'p',a?a.reason+' · '+a.approved_by:'No matching approval on record.')
+  const next=node(d,'div','','action')
+  node(next,'small','Next action')
+  node(next,'p',r.action)
+  node(d,'small','Evidence source')
+  node(d,'div',r.source,'block')
+}
+function render(data){
+  el('dates').textContent=data.dates.join('   →   ')+'   ·   '+data.count+' control checks'
+  for(const [label,number,note] of [
+    ['Needs action',data.attention,(data.failed-data.accepted)+' uncovered failures + '+data.missing+' missing'],
+    ['Failed checks',data.failed,data.accepted+' covered by exception'],
+    ['Missing evidence',data.missing,'Held for verification'],
+    ['Resolved',data.resolved,'Failed before, passing now']]){
+    const card=node(el('stats'),'article','')
+    node(card,'small',label)
+    node(card,'strong',number)
+    node(card,'p',note)
+  }
+  data.rows.sort((a,b)=>priority.indexOf(a.state)-priority.indexOf(b.state))
+  function filter(){
+    const mode=el('filter').value
+    visible=data.rows.filter(r=>mode==='All controls'||(mode==='Needs action'&&priority.indexOf(r.state)<5)||mode===r.state||mode===r.control)
+    el('list').replaceChildren()
+    el('detail').textContent='No matching records'
+    visible.forEach((r,i)=>{
+      const b=node(el('list'),'button','','row')
+      node(b,'b',r.asset)
+      node(b,'span',r.control)
+      node(b,'span',r.owner)
+      node(b,'em',r.state,r.state)
+      b.onclick=()=>{show(r,b);if(innerWidth<=950)el('detail').scrollIntoView()}
+      if(!i)show(r,b)
+    })
+  }
+  el('filter').onchange=filter
+  filter()
+  el('export').onclick=()=>{
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({dates:data.dates,filter:el('filter').value,rows:visible},null,2)],{type:'application/json'}))
+    a.download='review.json'
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  }
+}
+fetch('report.json').then(r=>r.json()).then(render).catch(()=>el('dates').textContent='Report unavailable. Run monitor.py and serve site/ over HTTP.')
+</script></html>
