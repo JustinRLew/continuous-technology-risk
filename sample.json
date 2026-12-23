@@ -1,0 +1,18 @@
+{
+  "dates": ["2026-12-09", "2026-12-16"],
+  "inventory": [
+    ["pay-admin", "Identity", "MFA", true, false],
+    ["ops-admin", "Operations", "MFA", false, null],
+    ["risk-admin", "Analytics", "MFA", false, true],
+    ["auth-api", "Identity", "Patch", "2026-11-17", "2026-11-17"],
+    ["clearing", "Payments", "Patch", "2026-11-22", "2026-11-22"],
+    ["gateway", "Payments", "Patch", "2026-11-29", "2026-11-29"],
+    ["reports", "Analytics", "Patch", "2026-11-01", "fixed"],
+    ["archive", "Platform", "Versioning", false, "checkov"],
+    ["ledger", "Platform", "Versioning", true, "checkov"]
+  ],
+  "exceptions": [
+    {"id":"EX-42","asset":"auth-api","control":"Patch","owner":"Identity","approved_by":"Risk committee","start":"2026-12-01","end":"2026-12-15","reason":"Dependency upgrade during the maintenance window"},
+    {"id":"EX-57","asset":"clearing","control":"Patch","owner":"Payments","approved_by":"Risk committee","start":"2026-12-08","end":"2026-12-20","reason":"Settlement freeze with daily log review"}
+  ]
+}
